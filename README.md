@@ -59,10 +59,6 @@ Las pantallas manejan los estados de carga (skeletons), vacío, error con reinte
 - Sin conexión se muestran los datos en caché y se bloquean las mutaciones.
 - El `idempotencyKey` se genera solo, así que reintentar tras un corte de red no duplica el movimiento.
 
-### Lo que dejé fuera
-
-Event Sourcing, CQRS completo, microservicios, DDD táctico completo y Redux. Para este alcance eran demasiado. El ledger append-only con `balanceAfter` ya permite reconstruir el historial, y el estado del servidor vive en la caché de Apollo.
-
 ### Decisiones que tomé
 
 - Paginación por offset (`limit` 20 por defecto, máximo 100), con `total` y `hasNextPage`.
@@ -76,8 +72,6 @@ Event Sourcing, CQRS completo, microservicios, DDD táctico completo y Redux. Pa
 - Apollo Server 5 ya no trae Playground, así que fuera de producción se usa GraphiQL en `/graphql`.
 - Las cuentas no tienen número propio: en la app se muestran los últimos 4 caracteres del id.
 - El usuario solo tiene correo, así que el saludo usa la primera parte del correo.
-- Existen cuentas cerradas en el modelo, pero no hay mutación para cerrarlas porque no estaba en la API pedida.
-- `balanceHistory` está en la API (máximo 500 puntos) pero la app no tiene pantalla para mostrarlo.
 
 ## Requisitos
 
@@ -155,7 +149,7 @@ npx expo start
 
 Las unitarias cubren créditos y débitos (incluido el débito igual al saldo y el que lo supera por un centavo), montos inválidos, cuenta cerrada o ajena, idempotencia, paginación, filtros, resumen, registro y login con límite de intentos.
 
-Las de integración (`test/`) cubren:
+Las de integración (`test/`) vacían `ledger_test` y la base 1 de Redis, así que no las apuntes a datos reales. Cubren:
 
 - El flujo completo por la API: registro, login, JWT, cuentas, movimientos, filtros, paginación e invalidación de caché.
 - Concurrencia: 20 débitos simultáneos con saldo para 10 (se aceptan exactamente 10 y el saldo queda en 0), 40 operaciones mezcladas en paralelo y la misma `idempotencyKey` enviada a la vez.
@@ -252,21 +246,3 @@ Códigos de `extensions.code`:
 | `VALIDATION_ERROR` | Input inválido (DTO, tipos de GraphQL, rango de fechas, correo duplicado) |
 | `TOO_MANY_REQUESTS` | Se superó el límite de intentos de login |
 | `INTERNAL_SERVER_ERROR` | Error inesperado (se registra en el log y el cliente recibe un mensaje genérico) |
-
-## Qué mejoraría
-
-- Paginación por cursor para listas muy largas.
-- Refresh tokens y revocación de sesiones. Hoy el JWT dura 1 h y al vencer la app vuelve al login.
-- Guardar la caché de Apollo en el dispositivo para tener datos sin conexión también después de reiniciar la app.
-- Mutación para cerrar cuentas y transferencias entre cuentas.
-- Una pantalla con el gráfico de `balanceHistory`.
-- El backend como tercer servicio de Docker Compose, y CI con lint y pruebas.
-- Límite de peticiones general, no solo en el login.
-
-## Limitaciones
-
-- Una sola moneda por cuenta y sin conversión. Se muestra `RD$` y `US$`; otras monedas usan su código.
-- La caché de la app vive en memoria: el modo sin conexión solo muestra lo cargado en la sesión actual.
-- El límite de login usa `req.ip`; detrás de un proxy habría que configurar `trust proxy`.
-- `balanceHistory` devuelve como máximo los 500 movimientos más recientes del rango.
-- Las pruebas de integración vacían `ledger_test` y la base 1 de Redis, así que no deben apuntar a datos reales.
